@@ -112,7 +112,7 @@ const OCEAN_VERT = /* glsl */`
  *    and the far field is flattened further to keep the horizon perfectly calm.        */
 const OCEAN_FRAG = /* glsl */`
   precision highp float;
-  uniform sampler2D uNormal; uniform sampler2D uDetail;
+  uniform sampler2D uNormal; uniform sampler2D uDetail; uniform sampler2D uFoam;
   uniform float uTime; uniform float uOpacity; uniform float uSpace;
   uniform vec3 uSunDir; uniform vec3 uSunColor;
   uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uHorizon; uniform vec3 uZenith;
@@ -152,6 +152,9 @@ const OCEAN_FRAG = /* glsl */`
     // --- detail / swell pattern (also mip filtered) ---
     vec3 det = texture2D(uDetail, p / 470.0 + uTime * vec2(0.0011, -0.0006)).rgb;
     vec3 det2 = texture2D(uDetail, rot2(p, 0.5) / 185.0 + uTime * vec2(-0.0019, 0.0014)).rgb;
+    // --- foam mask maps (seamless, mipmapped; R patches, G streaks, B bubbles) ---
+    vec3 foamA = texture2D(uFoam, p / 120.0 + uTime * vec2(0.0022, -0.0014)).rgb;
+    vec3 foamB = texture2D(uFoam, rot2(p, 0.7) / 47.0 + uTime * vec2(-0.0036, 0.0028)).rgb;
 
     vec3 R = reflect(-V, Nv);
     float ry = clamp(R.y, 0.0, 1.0);
@@ -160,10 +163,25 @@ const OCEAN_FRAG = /* glsl */`
 
     float patchy = det.r * 0.55 + det2.g * 0.20 + det.b * 0.25;
     vec3 water = mix(uDeep, uShallow, clamp(0.20 + patchy * 0.30 + slope.x * 0.05, 0.0, 1.0));
-    float foam = smoothstep(0.88, 1.0, det2.b * 0.5 + det.r * 0.5) * nearK;
-    water = mix(water, vec3(0.34, 0.37, 0.42), foam * 0.10);
+
+    // whitecaps: sparse crests broken up by the foam maps, calmer in the distance
+    float crest = det.g * 0.62 + det2.g * 0.38;
+    float capField = crest * (0.55 + 0.55 * foamA.r) + foamA.r * 0.14 + foamB.g * 0.10;
+    float whitecap = smoothstep(0.50, 0.92, capField) * mix(1.0, 0.22, farK);
+    water = mix(water, uShallow * 1.65 + vec3(0.02, 0.05, 0.06), crest * 0.28);
 
     vec3 col = mix(water, skyRef, clamp(fres * 0.86, 0.0, 0.94));
+
+    // shoreline surf: a breaking foam band along the starbase beach
+    // (coast line matches the land mesh formula in _buildLand)
+    float coastLine = -390.0 - 0.04 * p.x + 85.0 * sin(p.x * 0.00055) + 38.0 * sin(p.x * 0.0019 + 1.3);
+    float dShore = coastLine - p.y;                       // > 0 on the sea side
+    float shoreBand = smoothstep(-3.0, 4.0, dShore) * (1.0 - smoothstep(16.0, 110.0, dShore));
+    float wash = 0.5 + 0.5 * sin(dShore * 0.10 - uTime * 0.75 + (foamA.g - 0.5) * 3.2 + (foamB.b - 0.5) * 1.8);
+    float surf = shoreBand * smoothstep(0.30, 0.85, wash * (0.55 + 0.65 * foamA.r) + foamB.b * 0.22);
+    float foamOut = clamp(whitecap * 0.42 + surf * 0.80, 0.0, 1.0);
+    vec3 foamCol = mix(vec3(0.58, 0.64, 0.74), vec3(0.86, 0.89, 0.94), foamB.b * 0.45 + 0.35);
+    col = mix(col, foamCol, foamOut * 0.82 * nearK + whitecap * 0.10 * (1.0 - nearK));
 
     // --- calm sun reflection: broad, distance-adaptive lobe, no per-pixel sparkle ---
     vec3 Hs = normalize(V + uSunDir);
@@ -320,6 +338,7 @@ export class Environment {
     this._buildSky();
     this._buildOcean();
     this._buildLand();
+    this._buildCoastalProps();
     this._buildApron();
     this._buildTankFarm();
     this._buildBuildings();
@@ -400,15 +419,16 @@ export class Environment {
     };
     const normalTex = (oceanAssets && oceanAssets.normal) || fallback(128, 128, 255);
     const detailTex = (oceanAssets && oceanAssets.detail) || fallback(128, 128, 128);
+    const foamTex = (oceanAssets && oceanAssets.foam) || fallback(80, 80, 80);
     const maxAniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
-    for (const t of [normalTex, detailTex]) {
+    for (const t of [normalTex, detailTex, foamTex]) {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = maxAniso;
       t.needsUpdate = true;
     }
     this.oceanUniforms = {
       uTime: { value: 0 }, uSpace: { value: 0 }, uOpacity: { value: 1 },
-      uNormal: { value: normalTex }, uDetail: { value: detailTex },
+      uNormal: { value: normalTex }, uDetail: { value: detailTex }, uFoam: { value: foamTex },
       uSunDir: { value: this.sunDir.clone() },
       uSunColor: { value: new THREE.Color('#ffb066').multiplyScalar(1.9) },
       uDeep: { value: new THREE.Color('#051626') },
@@ -504,6 +524,117 @@ export class Environment {
     const roadMat = this._registerLocal(this.mats.asphalt.clone());
     roadMat.polygonOffset = true; roadMat.polygonOffsetFactor = -2; roadMat.polygonOffsetUnits = -4;
     mesh(mergeGeos(roadGeos), roadMat, { parent: this.localGroup, receive: true });
+  }
+
+  /* ------------------------ coastal props ---------------------------- */
+  /* Reuses starbase_env coast_line_01 / coastal_cliff_01 / coast_land_rocks_02
+   * (decimated offline by tools/convert_coast_assets.py). Instances are merged
+   * per asset into one mesh to keep draw calls low. */
+  _buildCoastalProps() {
+    const models = this.assets && this.assets.models;
+    const props = this.assets && this.assets.coast && this.assets.coast.props;
+    if (!models || !props) return;
+    const coastZ = (x) => -390 - 0.04 * x + 85 * Math.sin(x * 0.00055) + 38 * Math.sin(x * 0.0019 + 1.3);
+    const coastSlope = (x) => -0.04 + 85 * 0.00055 * Math.cos(x * 0.00055) + 38 * 0.0019 * Math.cos(x * 0.0019 + 1.3);
+    const maxAniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
+
+    const makeMat = (set, tint = [1, 1, 1]) => {
+      for (const t of [set.diffuse, set.normal, set.rough]) {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.anisotropy = maxAniso;
+        t.needsUpdate = true;
+      }
+      const mat = new THREE.MeshStandardMaterial({
+        map: set.diffuse, normalMap: set.normal, roughnessMap: set.rough,
+        roughness: 0.96, metalness: 0, side: THREE.DoubleSide,
+        // strong negative offset keeps the terrain props cleanly in front of the
+        // beach/terrain layers at 0.5–2 km viewing distances (no z-fighting)
+        polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8
+      });
+      mat.normalScale.set(0.7, 0.7);
+      mat.envMapIntensity = 0.35;
+      // the source scans are darker than the dusk-lit sand; lift them to sit naturally in the scene
+      mat.color.setRGB(tint[0], tint[1], tint[2]);
+      return this._registerLocal(mat);
+    };
+
+    const addMerged = (geo, mat, placements) => {
+      if (!geo) return null;
+      const parts = placements.map(p => {
+        const g = geo.clone();
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rx || 0, p.ry || 0, p.rz || 0));
+        const m = new THREE.Matrix4().compose(
+          new THREE.Vector3(p.x, p.y, p.z), q,
+          new THREE.Vector3(p.sx || p.s || 1, p.sy || p.s || 1, p.sz || p.s || 1)
+        );
+        g.applyMatrix4(m);
+        return g;
+      });
+      const merged = mergeGeos(parts);
+      const m = new THREE.Mesh(merged, mat);
+      m.receiveShadow = true;
+      this.localGroup.add(m);
+      return m;
+    };
+
+    const rnd = rng(20261215);
+
+    // 1) sand-dune / beach berm ridges from coast_line_01 (large scattered
+    //    tiles partially buried in the flat beach; spacing > scaled width so
+    //    tiles never overlap or z-fight)
+    {
+      const placements = [];
+      for (const [x0, x1] of [[-1320, -980], [980, 1320]]) {
+        for (let x = x0; x <= x1; x += 112) {
+          const dzdx = coastSlope(x);
+          placements.push({
+            x: x + (rnd() - 0.5) * 6,
+            y: -1.1 + rnd() * 0.06,
+            z: coastZ(x) - 10 + (rnd() - 0.5) * 8,
+            ry: Math.PI - Math.atan(dzdx) + (rnd() - 0.5) * 0.10,
+            s: 1.72 + rnd() * 0.06
+          });
+        }
+      }
+      addMerged(models.coastLine, makeMat(props.line, [2.4, 2.2, 1.9]), placements);
+    }
+
+    // 2) rock bluffs from coastal_cliff_01 on the landward side of the coast
+    //    (two clusters flanking the pad; spacing 120 m > scaled 92 m)
+    {
+      const placements = [];
+      for (const [x0, x1] of [[-820, -340], [340, 820]]) {
+        for (let x = x0; x <= x1; x += 120) {
+          const dzdx = coastSlope(x);
+          placements.push({
+            x: x + (rnd() - 0.5) * 5,
+            y: -1.0,
+            z: coastZ(x) + 36 + (rnd() - 0.5) * 6,
+            ry: Math.PI - Math.atan(dzdx) + (rnd() - 0.5) * 0.06,
+            sx: 0.98 + rnd() * 0.06, sy: 0.75 + rnd() * 0.35, sz: 1.0 + rnd() * 0.25
+          });
+        }
+      }
+      addMerged(models.coastCliff, makeMat(props.cliff, [2.2, 2.0, 1.8]), placements);
+    }
+
+    // 3) small rock clusters from coast_land_rocks_02 scattered along the beach
+    //    (one per 62 m slot so instances stay well separated)
+    {
+      const placements = [];
+      const N = 36;
+      for (let i = 0; i < N; i++) {
+        const x = -1100 + (i + 0.5) * (2200 / N) + (rnd() - 0.5) * 30;
+        const z = coastZ(x) - 40 + rnd() * 44;
+        const s = 0.5 + rnd() * 0.5;
+        placements.push({
+          x, y: 0.02 + rnd() * 0.03, z,
+          ry: rnd() * TAU, rx: (rnd() - 0.5) * 0.10, rz: (rnd() - 0.5) * 0.10,
+          sx: s * (0.8 + rnd() * 0.4), sy: s * (0.7 + rnd() * 0.4), sz: s * (0.8 + rnd() * 0.4)
+        });
+      }
+      addMerged(models.coastRocks, makeMat(props.rocks, [2.0, 1.8, 1.6]), placements);
+    }
   }
 
   /* ------------------------------- apron ------------------------------ */

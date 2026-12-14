@@ -47,9 +47,22 @@ const INLINE_ASSETS = [
   ['./vendor/earth/earth_spec.jpg', 'image/jpeg'],
   ['./vendor/ocean/ocean_normal.jpg', 'image/jpeg'],
   ['./vendor/ocean/ocean_detail.jpg', 'image/jpeg'],
+  ['./vendor/ocean/ocean_foam.jpg', 'image/jpeg'],
   ['./vendor/coast/beach_diffuse.jpg', 'image/jpeg'],
   ['./vendor/coast/beach_normal.jpg', 'image/jpeg'],
-  ['./vendor/coast/beach_rough.jpg', 'image/jpeg']
+  ['./vendor/coast/beach_rough.jpg', 'image/jpeg'],
+  ['./vendor/coast/coast_line.glb', 'model/gltf-binary'],
+  ['./vendor/coast/coastal_cliff.glb', 'model/gltf-binary'],
+  ['./vendor/coast/coast_land_rocks.glb', 'model/gltf-binary'],
+  ['./vendor/coast/coast_line_diff.jpg', 'image/jpeg'],
+  ['./vendor/coast/coast_line_normal.jpg', 'image/jpeg'],
+  ['./vendor/coast/coast_line_rough.jpg', 'image/jpeg'],
+  ['./vendor/coast/coastal_cliff_diff.jpg', 'image/jpeg'],
+  ['./vendor/coast/coastal_cliff_normal.jpg', 'image/jpeg'],
+  ['./vendor/coast/coastal_cliff_rough.jpg', 'image/jpeg'],
+  ['./vendor/coast/coast_land_rocks_diff.jpg', 'image/jpeg'],
+  ['./vendor/coast/coast_land_rocks_normal.jpg', 'image/jpeg'],
+  ['./vendor/coast/coast_land_rocks_rough.jpg', 'image/jpeg']
 ];
 let embedded = 0;
 for (const [rel, mime] of INLINE_ASSETS) {

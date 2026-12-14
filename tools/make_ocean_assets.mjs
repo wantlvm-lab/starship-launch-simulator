@@ -142,3 +142,58 @@ function height(u, v, maxK = 999) {
   writePng(out, N, N, data);
   console.log('wrote', path.relative(root, out), 'range', hmin.toFixed(2), hmax.toFixed(2));
 }
+
+/* ---------------- foam map (512, seamless): R patches, G streaks, B bubbles ---------------- */
+{
+  // Periodic 2D value noise (integer tile period per octave → perfectly seamless).
+  const hash = (ix, iy, seed) => {
+    let h = Math.imul(ix & 1023, 374761393) ^ Math.imul(iy & 1023, 668265263) ^ Math.imul(seed, 1274126177);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const wrap = (a, p) => ((a % p) + p) % p;
+  const vnoise = (x, y, period, seed) => {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const sx = xf * xf * (3 - 2 * xf), sy = yf * yf * (3 - 2 * yf);
+    const x0 = wrap(xi, period), x1 = wrap(xi + 1, period);
+    const y0 = wrap(yi, period), y1 = wrap(yi + 1, period);
+    const a = hash(x0, y0, seed), b = hash(x1, y0, seed);
+    const c = hash(x0, y1, seed), d = hash(x1, y1, seed);
+    return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy;
+  };
+  const fbm = (u, v, period, octaves, seed) => {
+    let sum = 0, amp = 0.5, norm = 0, p = period;
+    for (let o = 0; o < octaves; o++) {
+      sum += amp * vnoise(u * p, v * p, p, seed + o * 17);
+      norm += amp;
+      amp *= 0.5;
+      p *= 2;
+    }
+    return sum / norm;
+  };
+  const smooth = (a, b, x) => {
+    const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const N = 512, data = Buffer.alloc(N * N * 3);
+  for (let i = 0; i < N * N; i++) {
+    const u = (i % N) / N, v = ((i / N) | 0) / N;
+    // R: broad foam streaks / patches
+    const patch = fbm(u, v, 4, 4, 91);
+    const patchMask = smooth(0.50, 0.78, patch);
+    // G: elongated wash streaks (stretched coordinates, still periodic)
+    const streak = fbm(u, v * 3.0, 6, 4, 131);
+    const streakMask = smooth(0.46, 0.80, streak);
+    // B: fine bubble detail
+    const bubble = fbm(u, v, 18, 3, 173);
+    const bubbleMask = smooth(0.42, 0.82, bubble);
+    const o = i * 3;
+    data[o] = Math.round(patchMask * 255);
+    data[o + 1] = Math.round(streakMask * 255);
+    data[o + 2] = Math.round(bubbleMask * 255);
+  }
+  const out = path.join(root, 'vendor', 'ocean', 'ocean_foam.png');
+  writePng(out, N, N, data);
+  console.log('wrote', path.relative(root, out));
+}

@@ -12,6 +12,8 @@ Painted Starship / Super Heavy meshes via [uchusen-rockets](https://github.com/j
 
 The vented hot-staging ring, engine plumes, cameras, and lighting in this project are original Blender Python.
 
+The vehicle GLBs in `vendor/models/` were re-exported from the same reusable assets with separate articulated child nodes (ship flaps, booster grid fins and centre-3 nozzle bells) by `tools/split_vehicle_glb.py`; materials and attribution are unchanged.
+
 ## Earth and sky
 
 - Land / shallow water / shaded topography: NASA Visible Earth *Blue Marble* (R. Stöckli) — public domain
@@ -26,11 +28,16 @@ The vented hot-staging ring, engine plumes, cameras, and lighting in this projec
 - Brushed stainless: ambientCG [Metal 009](https://ambientcg.com/a/Metal009), CC0 1.0
 - Daytime sky: [Poly Haven `kloofendal_48d_partly_cloudy`](https://polyhaven.com/a/kloofendal_48d_partly_cloudy), CC0 1.0
 - Shoreline sand PBR (diffuse / normal / roughness): [Poly Haven `aerial_beach_01`](https://polyhaven.com/a/aerial_beach_01), CC0 1.0 — reused from `reusable-assets/starbase_env/aerial_beach_01`, web-optimized copies in `vendor/coast/`.
-- Local ocean normal / swell maps (`vendor/ocean/`): original work generated offline by `tools/make_ocean_assets.mjs` (periodic directional wave spectrum); no third-party source.
+- Coastal terrain models and PBR maps, all Poly Haven CC0 1.0, reused from `reusable-assets/starbase_env/`:
+  - `coast_line_01` — `vendor/coast/coast_line.glb` + `coast_line_diff.jpg` / `_normal.jpg` / `_rough.jpg`
+  - `coastal_cliff_01` — `vendor/coast/coastal_cliff.glb` + `coastal_cliff_diff.jpg` / `_normal.jpg` / `_rough.jpg`
+  - `coast_land_rocks_02` — `vendor/coast/coast_land_rocks.glb` + `coast_land_rocks_diff.jpg` / `_normal.jpg` / `_rough.jpg`
+  - Converted offline by `tools/convert_coast_assets.py` (LOD3 mesh decimated and exported as GLB; diffuse maps re-encoded; EXR normal / roughness maps saved to JPEG at reduced sizes).
+- Local ocean normal / swell / foam maps (`vendor/ocean/ocean_normal.jpg`, `ocean_detail.jpg`, `ocean_foam.jpg`): original work generated offline by `tools/make_ocean_assets.mjs` (periodic directional wave spectrum + periodic value-noise foam field); no third-party source.
 
 ## Ocean / shoreline notes
 
-- The reusable-assets library contains no dedicated animated ocean / water texture: `starbase_env/aerial_beach_01` is an aerial sand/beach PBR set (used for the coastline), `coast_line_01` / `coastal_cliff_01` / `coast_land_rocks_02` are coastal terrain meshes, and the high-resolution ocean imagery available is the NASA Blue Marble / `earth_8k` Earth map (used on the globe and ocean mask).
+- The reusable-assets library contains no dedicated animated ocean / water texture: `starbase_env/aerial_beach_01` is an aerial sand/beach PBR set (used for the coastline), `coast_line_01` / `coastal_cliff_01` / `coast_land_rocks_02` are coastal terrain meshes (now integrated around the shoreline), and the high-resolution ocean imagery available is the NASA Blue Marble / `earth_8k` Earth map (used on the globe and ocean mask).
 
 ## Earth 8K texture set (`earth_8k/`)
 

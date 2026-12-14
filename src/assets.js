@@ -18,9 +18,23 @@ export const ASSET_URLS = {
   earthSpec: './vendor/earth/earth_spec.jpg',
   oceanNormal: './vendor/ocean/ocean_normal.jpg',
   oceanDetail: './vendor/ocean/ocean_detail.jpg',
+  oceanFoam: './vendor/ocean/ocean_foam.jpg',
   beachDiffuse: './vendor/coast/beach_diffuse.jpg',
   beachNormal: './vendor/coast/beach_normal.jpg',
-  beachRough: './vendor/coast/beach_rough.jpg'
+  beachRough: './vendor/coast/beach_rough.jpg',
+  // coastal terrain props (Poly Haven coast_line_01 / coastal_cliff_01 / coast_land_rocks_02)
+  coastLine: './vendor/coast/coast_line.glb',
+  coastCliff: './vendor/coast/coastal_cliff.glb',
+  coastRocks: './vendor/coast/coast_land_rocks.glb',
+  coastLineDiff: './vendor/coast/coast_line_diff.jpg',
+  coastLineNormal: './vendor/coast/coast_line_normal.jpg',
+  coastLineRough: './vendor/coast/coast_line_rough.jpg',
+  coastCliffDiff: './vendor/coast/coastal_cliff_diff.jpg',
+  coastCliffNormal: './vendor/coast/coastal_cliff_normal.jpg',
+  coastCliffRough: './vendor/coast/coastal_cliff_rough.jpg',
+  coastRocksDiff: './vendor/coast/coast_land_rocks_diff.jpg',
+  coastRocksNormal: './vendor/coast/coast_land_rocks_normal.jpg',
+  coastRocksRough: './vendor/coast/coast_land_rocks_rough.jpg'
 };
 
 export async function preloadAssets(onProgress) {
@@ -50,8 +64,12 @@ export async function preloadAssets(onProgress) {
   const [
     ship, booster,
     earthDay, earthClouds, earthNight, earthSpec,
-    oceanNormal, oceanDetail,
-    beachDiffuse, beachNormal, beachRough
+    oceanNormal, oceanDetail, oceanFoam,
+    beachDiffuse, beachNormal, beachRough,
+    coastLine, coastCliff, coastRocks,
+    coastLineDiff, coastLineNormal, coastLineRough,
+    coastCliffDiff, coastCliffNormal, coastCliffRough,
+    coastRocksDiff, coastRocksNormal, coastRocksRough
   ] = await Promise.all([
     loadGltf(ASSET_URLS.ship, '星舰二级 · GLB'),
     loadGltf(ASSET_URLS.booster, '超重型助推器 · GLB'),
@@ -61,15 +79,47 @@ export async function preloadAssets(onProgress) {
     loadTex(ASSET_URLS.earthSpec, '海洋高光遮罩 · 8K 源图', false, THREE.ClampToEdgeWrapping),
     loadTex(ASSET_URLS.oceanNormal, '海面法线 · 预滤波', false),
     loadTex(ASSET_URLS.oceanDetail, '海面涌浪细节 · 预滤波', false),
+    loadTex(ASSET_URLS.oceanFoam, '海面泡沫 · 预滤波', false),
     loadTex(ASSET_URLS.beachDiffuse, '滩涂沙地 · PBR 漫反射', true),
     loadTex(ASSET_URLS.beachNormal, '滩涂沙地 · PBR 法线', false),
-    loadTex(ASSET_URLS.beachRough, '滩涂沙地 · PBR 粗糙度', false)
+    loadTex(ASSET_URLS.beachRough, '滩涂沙地 · PBR 粗糙度', false),
+    loadGltf(ASSET_URLS.coastLine, '海岸滩线 · GLB'),
+    loadGltf(ASSET_URLS.coastCliff, '海岸崖壁 · GLB'),
+    loadGltf(ASSET_URLS.coastRocks, '海岸礁石 · GLB'),
+    loadTex(ASSET_URLS.coastLineDiff, '海岸滩线 · 漫反射', true),
+    loadTex(ASSET_URLS.coastLineNormal, '海岸滩线 · 法线', false),
+    loadTex(ASSET_URLS.coastLineRough, '海岸滩线 · 粗糙度', false),
+    loadTex(ASSET_URLS.coastCliffDiff, '海岸崖壁 · 漫反射', true),
+    loadTex(ASSET_URLS.coastCliffNormal, '海岸崖壁 · 法线', false),
+    loadTex(ASSET_URLS.coastCliffRough, '海岸崖壁 · 粗糙度', false),
+    loadTex(ASSET_URLS.coastRocksDiff, '海岸礁石 · 漫反射', true),
+    loadTex(ASSET_URLS.coastRocksNormal, '海岸礁石 · 法线', false),
+    loadTex(ASSET_URLS.coastRocksRough, '海岸礁石 · 粗糙度', false)
   ]);
 
+  const meshGeometryOf = (scene) => {
+    let geo = null;
+    scene.traverse(o => { if (!geo && o.isMesh && o.geometry) geo = o.geometry; });
+    return geo;
+  };
+
   return {
-    models: { ship: ship.scene, booster: booster.scene },
+    models: {
+      ship: ship.scene,
+      booster: booster.scene,
+      coastLine: meshGeometryOf(coastLine.scene),
+      coastCliff: meshGeometryOf(coastCliff.scene),
+      coastRocks: meshGeometryOf(coastRocks.scene)
+    },
     earth: { day: earthDay, clouds: earthClouds, night: earthNight, spec: earthSpec },
-    ocean: { normal: oceanNormal, detail: oceanDetail },
-    coast: { diffuse: beachDiffuse, normal: beachNormal, rough: beachRough }
+    ocean: { normal: oceanNormal, detail: oceanDetail, foam: oceanFoam },
+    coast: {
+      diffuse: beachDiffuse, normal: beachNormal, rough: beachRough,
+      props: {
+        line: { diffuse: coastLineDiff, normal: coastLineNormal, rough: coastLineRough },
+        cliff: { diffuse: coastCliffDiff, normal: coastCliffNormal, rough: coastCliffRough },
+        rocks: { diffuse: coastRocksDiff, normal: coastRocksNormal, rough: coastRocksRough }
+      }
+    }
   };
 }

@@ -33,6 +33,15 @@ export class Rocket {
     this.booster.add(this.boosterModel);
     this.ship.add(this.shipModel);
 
+    /* ---- articulated GLB nodes (flaps / grid fins / centre 3 nozzles) ---- */
+    this.shipParts = {};
+    this.boosterParts = {};
+    const grab = (model, names, out) => model.traverse(o => {
+      if (names.includes(o.name)) out[o.name] = o;
+    });
+    grab(this.shipModel, ['flap-fwd-r', 'flap-fwd-l', 'flap-aft-r', 'flap-aft-l'], this.shipParts);
+    grab(this.boosterModel, ['fin-px', 'fin-nx', 'fin-py', 'fin-ny', 'nozzle-c0', 'nozzle-c1', 'nozzle-c2'], this.boosterParts);
+
     this.materials = {};
     this.textures = [];
     this._collectMaterials();
@@ -126,11 +135,38 @@ export class Rocket {
 
   /**
    * Per-frame mechanical + material response.
-   * st: { t, stacked, hotStage, realT, gimbal, spaceK }
+   * st: { t, stacked, hotStage, hotVis, finDeploy, aftDefl, fwdDefl, realT, gimbal, spaceK }
    */
   update(st) {
     const { t, hotStage, realT, spaceK = 0 } = st;
     const gim = st.gimbal ?? 0;
+
+    // ---- articulated GLB parts ----
+    // grid fins: stowed flat against the body until deployment after staging
+    const finDeploy = clamp(st.finDeploy ?? 0, 0, 1);
+    const stow = (1 - finDeploy) * 1.02;
+    const bp = this.boosterParts;
+    if (bp['fin-px']) bp['fin-px'].rotation.z = stow;
+    if (bp['fin-nx']) bp['fin-nx'].rotation.z = -stow;
+    if (bp['fin-py']) bp['fin-py'].rotation.x = stow;
+    if (bp['fin-ny']) bp['fin-ny'].rotation.x = -stow;
+
+    // ship flaps: deflect around the hinge line along the body axis
+    const af = st.aftDefl ?? 0, ff = st.fwdDefl ?? 0;
+    const sp = this.shipParts;
+    if (sp['flap-aft-r']) sp['flap-aft-r'].rotation.y = af;
+    if (sp['flap-aft-l']) sp['flap-aft-l'].rotation.y = -af;
+    if (sp['flap-fwd-r']) sp['flap-fwd-r'].rotation.y = ff;
+    if (sp['flap-fwd-l']) sp['flap-fwd-l'].rotation.y = -ff;
+
+    // centre 3 Raptor nozzles follow the engine gimbal (same phase as FX anchors)
+    for (let i = 0; i < 3; i++) {
+      const node = bp[`nozzle-c${i}`];
+      if (!node) continue;
+      const a = t * 0.9 + i * 2.1;
+      node.rotation.x = Math.sin(a) * 0.028 * gim;
+      node.rotation.z = Math.cos(a * 0.83 + 1.2) * 0.028 * gim;
+    }
 
     // ---- hot-stage glow ring ----
     const pulse = 0.82 + 0.18 * Math.sin(realT * 42) * Math.sin(realT * 17);

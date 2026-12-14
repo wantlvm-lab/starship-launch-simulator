@@ -12,7 +12,7 @@ const BOOSTER_COM = 35.0;                 // booster centre-of-mass height above
 const VIS = {
   shipA0: 0.22, shipABoost: 12.0, shipTau: 3.6, gShip: 0.28,
   flip0: 3.4, flip1: 7.4,                 // RCS flip about the booster CoM
-  bb0: 7.8, bb1: 21.0, bbAccel: 4.8, gBoost: 0.0
+  bb0: 7.8, bb1: 21.0, gBoost: 0.0
 };
 
 const BB_ENV_INTEGRAL = (() => {          // ∫ boostback envelope dτ (seconds of full-throttle burn)
@@ -62,6 +62,39 @@ function hermiteD(u, p0, m0, p1, m1) {
   return (6 * u2 - 6 * u) * p0 + (3 * u2 - 4 * u + 1) * m0 + (-6 * u2 + 6 * u) * p1 + (3 * u2 - 2 * u) * m1;
 }
 
+/* --------------------------------------------------------------------------
+ *  Monotone trapezoidal-velocity return profile (physical telemetry only).
+ *  Drives one axis from p0 (km) with initial velocity v0 (km/s) to 0 (km)
+ *  in D seconds with zero final velocity.  A short smootherstep ramp up to a
+ *  constant cruise velocity and a matching ramp down produce a smooth,
+ *  overshoot-free descent whose peak speed stays close to |p0| / D — far
+ *  lower than a cubic Hermite fit for large separations (tSep = 125 s).
+ * ------------------------------------------------------------------------ */
+const TRAP_RAMP = 0.08;                    // fraction of D used for each velocity ramp
+
+/** ∫₀ᵘ smootherstep(a, b, s) ds, closed form (a=0 or b-a = width). */
+function integralSmoothstep(a, b, u) {
+  if (u <= a) return 0;
+  if (u >= b) return (b - a) * 0.5 + (u - b);
+  const k = (u - a) / (b - a);
+  return (b - a) * (k ** 6 - 3 * k ** 5 + 2.5 * k ** 4);
+}
+
+/** Smooth trapezoidal velocity profile in normalised time u ∈ [0,1]. */
+function trapState(u, p0, v0, D) {
+  const r = TRAP_RAMP;
+  const uc = Math.min(1, Math.max(0, u));
+  const s1 = smootherstep(0, r, uc);
+  const s2 = smootherstep(1 - r, 1, uc);
+  const rampInt = integralSmoothstep(0, r, uc) - integralSmoothstep(1 - r, 1, uc);
+  const stayInt = uc - integralSmoothstep(0, r, uc);
+  // cruise velocity (in p-units / second) that lands exactly on 0 at u = 1
+  const c = (-p0 / D - v0 * (r * 0.5)) / (1 - r);
+  const pos = p0 + D * (v0 * stayInt + c * rampInt);
+  const vel = v0 * (1 - s1) + c * (s1 - s2);
+  return { pos, vel: vel * 1000 };   // pos in km, vel in m/s
+}
+
 /* Return-to-launch-site visual profile for the booster after the boostback burn.
  *  · hermite glide back over the pad while flipping upright (rot → 2π)
  *  · vertical landing descent (quadratic ease-out) to the launch mount
@@ -101,6 +134,9 @@ function boosterReturnState(tau, s) {
  *      · booster cuts off, coasts, flips 180° around its centre of mass on RCS,
  *        relights its centre 3 engines pointing retrograde (boostback) and heads
  *        back toward the launch site before descending
+ * The physical booster return uses a smooth trapezoidal velocity profile
+ * (trapState) so the telemetry peak stays close to the minimum needed to cover
+ * the return distance in the available time, without cubic overshoot.
  * NOTE: this is a synthetic demonstration profile, not real flight dynamics.
  */
 export class Trajectory {
@@ -110,6 +146,12 @@ export class Trajectory {
     this.rebuild(tSep);
   }
 
+  /**
+   * Rebuild every trajectory table for a given separation time (clamped to
+   * MISSION.sepMin..sepMax).  All tables are deterministic pure functions of t.
+   * @param {number} tSepRaw separation time in mission seconds
+   * @returns {Trajectory}
+   */
   rebuild(tSepRaw) {
     const tSep = clamp(tSepRaw, MISSION.sepMin, MISSION.sepMax);
     this.tSep = tSep;
@@ -192,11 +234,9 @@ export class Trajectory {
         if (tau > VIS.bb1 + 1e-9) {
           if (!ret) ret = { a, x, vx, vy };
           const u = clamp((tau - VIS.bb1) / Dret, 0, 1);
-          const m0a = (ret.vy / 1000) * Dret, m0x = (ret.vx / 1000) * Dret;
-          ra = hermite(u, ret.a, m0a, 0, 0);
-          rx = hermite(u, ret.x, m0x, 0, 0);
-          rvx = (hermiteD(u, ret.x, m0x, 0, 0) / Dret) * 1000;
-          rvy = (hermiteD(u, ret.a, m0a, 0, 0) / Dret) * 1000;
+          const pa = trapState(u, ret.a, ret.vy / 1000, Dret);
+          const px = trapState(u, ret.x, ret.vx / 1000, Dret);
+          ra = pa.pos; rx = px.pos; rvy = pa.vel; rvx = px.vel;
           if (tau >= catchTau - 1e-9) { ra = 0; rx = 0; rvx = 0; rvy = 0; }
         }
         const speed = Math.hypot(rvx, rvy);
@@ -300,6 +340,8 @@ export class Trajectory {
   /**
    * Sample the physical (telemetry) state at mission time t.
    * Before separation ship and booster share the stack state.
+   * @param {number} t mission time (s, relative to liftoff)
+   * @returns {{t:number,tSep:number,tSeco:number,stacked:boolean,ship:object,booster:object,stack:object}}
    */
   sample(t) {
     const tSep = this.tSep;
@@ -320,6 +362,8 @@ export class Trajectory {
    * World-space visual pose (metres) for the rocket groups, continuous across
    * separation: ship.base starts one stack length ahead of booster.base and both
    * attitudes match the stack tilt exactly at t = tSep.
+   * @param {number} t mission time (s)
+   * @returns {{stacked:boolean,flipK:number,bbK:number,sepDist:number,ship:object,booster:object}}
    */
   visualPose(t) {
     const tSep = this.tSep;

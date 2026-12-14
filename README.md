@@ -3,8 +3,9 @@
 **简体中文** | [English](README.en.md)
 
 基于 **Three.js (WebGL 2)** 的电影级 Starship + Super Heavy 实时 3D 发射模拟器。
-箭体与助推器直接复用了可复用资产库中的高精度 GLB 模型（Starship Block 3 / Superheavy V3），高空与太空段使用 NASA Blue Marble 高清地球贴图（昼面 / 云层 / 夜景灯光 / 海洋遮罩）渲染出带大气辉光与弧形剪影的地球球体。
-火箭、发射塔、33 台猛禽发动机、火焰、水冷蒸汽、烟雾、重力转向、热分离、助推器翻转与返航点火、星舰二级飞行全部运行在**同一条可暂停 / 倒放 / 快进 / 任意跳转的模拟时间轴**上。近岸浅滩复用资产库中的 `aerial_beach_01` PBR 贴图，局部海面使用离线生成的无缝法线 / 涌浪贴图并以硬件 mipmap + 各向异性过滤采样，镜头移动与高空段均保持稳定无闪烁。
+箭体与助推器直接复用了可复用资产库中的高精度 GLB 模型（Starship Block 3 / Superheavy V3），并通过离线 Blender 拆分脚本重新导出带独立关节节点的版本（星舰 4 片襟翼、助推器 3 片栅格翼与中心 3 台喷管）；高空与太空段使用 NASA Blue Marble 高清地球贴图（昼面 / 云层 / 夜景灯光 / 海洋遮罩）渲染出带大气辉光与弧形剪影的地球球体。
+火箭、发射塔、33 台猛禽发动机、火焰、水冷蒸汽、烟雾、重力转向、热分离、助推器翻转与返航点火、星舰二级飞行全部运行在**同一条可暂停 / 倒放 / 快进 / 任意跳转的模拟时间轴**上。近岸浅滩复用资产库中的 `aerial_beach_01` PBR 贴图，并接入 `coast_line_01` / `coastal_cliff_01` / `coast_land_rocks_02` 海岸地形（沙丘滩线、岩崖与礁石）；局部海面使用离线生成的无缝法线 / 涌浪 / 泡沫贴图并以硬件 mipmap + 各向异性过滤采样，叠加白浪与岸线碎浪，镜头移动与高空段均保持稳定无闪烁。
+界面支持中 / 英文自动检测、URL 参数与右上角手动切换；内置程序化 WebAudio 模拟音效与完整无头回归测试套件。
 
 > ⚠️ 所有遥测、飞行时序与轨道参数均由本模拟器自身状态生成，是**演示用模拟任务**，不是 SpaceX 真实遥测或真实飞行数据。
 
@@ -16,8 +17,10 @@
 | ![发射前](docs/screenshots/01-prelaunch.png) | ![点火](docs/screenshots/02-ignition.png) | ![升空](docs/screenshots/03-liftoff.png) |
 | **热分离** | **助推器翻转 + 返航点火** | **星舰二级飞行** |
 | ![热分离](docs/screenshots/04-hotstaging.png) | ![返航点火](docs/screenshots/05-boostback.png) | ![星舰二级](docs/screenshots/06-ship.png) |
+| **筷子捕获** | **英文界面 · 返航点火** | |
+| ![筷子捕获](docs/screenshots/07-catch.png) | ![英文界面](docs/screenshots/08-english.png) | |
 
-> 截图来自 1440×900 实际运行画面（HIGH 画质，含全部 UI）。后三张可见由 NASA 地球贴图驱动的弧形地球、大气辉光与 8K 源图压缩贴图细节。
+> 截图来自 1440×900 实际运行画面（HIGH 画质，含全部 UI）。第 5 张为新增的第 8 镜头「助推器返航点火」推近构图；后几张可见由 NASA 地球贴图驱动的弧形地球、大气辉光、海岸地形与 8K 源图压缩贴图细节。
 
 ---
 
@@ -27,8 +30,8 @@
 
 双击打开 **`starship-launch-simulator.html`**。
 
-- 约 **13 MB**，完全自包含：Three.js、字体、CSS、着色器、GLB 箭体模型（约 3.8 MB）、地球贴图（约 4.4 MB）、滩涂 PBR 贴图与海面预滤波贴图全部内联为 data URI
-- 不依赖网络、不依赖本地服务器，`file://` 直接运行（首次加载 + 纹理上传约 1–2 秒，有启动进度界面）
+- 约 **23 MB**（23,839,602 B，SHA-1 `a3ee5a11998ce6521c9b1562fd50aab23ffe752f`），完全自包含：Three.js、字体、CSS、着色器、GLB 箭体模型（约 8.1 MB，含可动关节节点）、地球贴图（约 4.4 MB）、海岸地形 GLB 与 PBR 贴图（约 3.9 MB）、滩涂 PBR 贴图与海面法线 / 涌浪 / 泡沫预滤波贴图（共 24 项二进制资产）全部内联为 data URI
+- 不依赖网络、不依赖本地服务器，`file://` 直接运行（首次加载 + 纹理上传约 2 秒，有启动进度界面）
 - 自动从 T−30s 开始播放电影运镜
 
 ### 方式 B：运行可维护的模块化工程
@@ -53,7 +56,9 @@ npm run build      # 使用 tools/build.mjs + 随附的 esbuild 二进制
 
 重新生成 `starship-launch-simulator.html` 与 `dist/index.html`。
 
-**界面语言**：界面跟随浏览器语言——中文浏览器显示中文，英文及其他非中文浏览器默认显示英文；也可用 `?lang=en` / `?lang=zh` 强制指定。
+**界面语言**：界面跟随浏览器语言——中文浏览器显示中文，英文及其他非中文浏览器默认显示英文；也可用 `?lang=en` / `?lang=zh` 强制指定。页面右上角提供「中 / EN」切换按钮，选择会写入 `localStorage` 并在刷新后保持。
+
+**运行测试（可选）**：`npm test` 会启动本地静态服务器并依次运行纯 Node 单元测试 + 无头 Chromium 回归（镜头、分离连续性、捕获、中英文、闪烁帧差分、单文件 `file://`、性能）；`npm run test:unit`、`npm run test:perf`、`npm run test:flicker` 可单独运行。需要全局安装 Playwright（`/opt/homebrew/lib/node_modules/playwright`）。
 
 ---
 
@@ -61,20 +66,23 @@ npm run build      # 使用 tools/build.mjs + 随附的 esbuild 二进制
 
 | 模块 | 实现 |
 | --- | --- |
-| **星舰二级** | 复用 `starship-v3-ship.glb`（约 5.9 万三角面）：六边形隔热瓦贴图与凹凸、真实折线襟翼（2 前 + 2 后）、不锈钢蒙皮与焊道、管线整流罩、黑色鼻锥；渲染时旋转 180° 使不锈钢侧与管线朝向主机位（隔热瓦侧在自由环绕视角可见）；6 台星舰猛禽（3 海平面 + 3 RVac 真空型）含完整喷管与发动机舱细节 |
-| **超重型助推器** | 复用 `starship-v3-booster.glb`（约 12.7 万三角面）：72.3 m 不锈钢箭体与真实斑驳纹理、焊道、边条、管线、栅格翼（收拢态）、带真实开槽的热分离环；33 台猛禽喷管、涡轮泵、管路与推力结构均有独立几何细节 |
+| **星舰二级** | 复用 `starship-v3-ship.glb`（约 5.9 万三角面，经 `tools/split_vehicle_glb.py` 拆分关节节点）：六边形隔热瓦贴图与凹凸、不锈钢蒙皮与焊道、管线整流罩、黑色鼻锥；4 片独立关节襟翼（2 前 + 2 后，节点 `flap-fwd/aft-l/r`）在堆叠飞行、分离、再入与 SECO 阶段按控制面偏转；渲染时旋转 180° 使不锈钢侧与管线朝向主机位（隔热瓦侧在自由环绕视角可见）；6 台星舰猛禽（3 海平面 + 3 RVac 真空型）含完整喷管与发动机舱细节 |
+| **超重型助推器** | 复用 `starship-v3-booster.glb`（约 12.7 万三角面，拆分关节节点）：72.3 m 不锈钢箭体与真实斑驳纹理、焊道、边条、管线、带真实开槽的热分离环；栅格翼拆为独立节点（起飞前收拢贴体，分离后展开）、中心 3 台发动机喷管为独立节点随节流方向摆动（gimbal）；33 台猛禽喷管、涡轮泵、管路与推力结构均有独立几何细节 |
 | **33 台猛禽** | 依据 GLB 实际发动机布局的 3-10-20 环形排布（中心 3 / 内环 10 / 外环 20，半径 0.76 / 2.42 / 4.22 m）；每台独立点火状态、独立火焰着色器与喷口光晕；运行时在真实喷口位置叠加 33 个尾焰锚点（中心 3 台随推力摆动）与 6 个星舰尾焰锚点 |
 | **发射塔** | 146 m 格构式塔架、电梯井、导轨、塔顶桅杆、泛光灯组、航空障碍灯；滑车沿塔架升降；两条**独立铰接的筷子机械臂**（桁架、走道、栏杆、橡胶夹垫、警示端头） |
 | **发射台** | 环形发射台（真实中空开口，可仰视 33 台发动机）、6 条支腿与交叉支撑、6 个可收放压紧夹具、导流板（受火焰照亮）、19 m 喷水环 + 供水管 + 14 股动态水幕 |
-| **环境（地面）** | 黄昏天空着色器（卷云、太阳、暮光渐变、随高度过渡到深空、3D 星场、大气辉光）、**贴图化稳定海面着色器**（双尺度预滤波法线贴图 + 细波层 + 涌浪细节图，硬件 mipmap/各向异性过滤，两层缓慢滚动；远海法线压平 + 距离自适应柔和太阳高光，镜头移动时无闪烁）、复用 `aerial_beach_01` 漫反射 / 法线 / 粗糙度贴图的滩涂沙地、海岸地形、储罐区、总装厂房、任务控制掩体、照明灯杆、道路 |
+| **环境（地面）** | 黄昏天空着色器（卷云、太阳、暮光渐变、随高度过渡到深空、3D 星场、大气辉光）、**贴图化稳定海面着色器**（双尺度预滤波法线贴图 + 细波层 + 涌浪细节图 + 泡沫遮罩图 `ocean_foam.jpg`，硬件 mipmap/各向异性过滤，缓慢滚动；白浪、浪峰次表面提亮与沿真实海岸线公式生成的岸线碎浪；远海法线压平 + 距离自适应柔和太阳高光）、复用 `aerial_beach_01` 漫反射 / 法线 / 粗糙度贴图的滩涂沙地，并接入 `coast_line_01`（沙丘滩线隆起）、`coastal_cliff_01`（两侧海岸岩崖）、`coast_land_rocks_02`（散落海滩礁石）等海岸地形素材（各素材实例合并为单网格绘制）、储罐区、总装厂房、任务控制掩体、照明灯杆、道路 |
 | **环境（地球 / 太空）** | 以 NASA Blue Marble 高清贴图驱动的地球球体：昼面 6144×3072、云层 3072×1536、夜景灯光 4096×2048、海洋遮罩 2048×1024；按发射场坐标（Boca Chica，25.96°N / 97.15°W）对齐，带云层漂移、晨昏线、夜景城市灯光、太阳耀斑与大气层壳辉光；相机升至约 430–760 m 视觉高度时地面局部场景平滑淡出、弧形地球无缝接管（太空/高空镜头中可见清晰地球剪影与大气蓝边） |
 | **火焰系统** | 每台发动机独立 GPU 火焰（外层包络 + 白热内芯、预混蓝焰区、马赫环、湍流、随推力伸长），锚定在 GLB 真实喷口布局；热分离阶段叠加发光环 + 14 股径向燃气喷流 + 火花粒子。采用预乘 Alpha 混合，使近处火焰正确遮挡远处火焰，颜色不会被叠加洗白 |
 | **烟雾 / 水汽** | 约 900 个 GPU 实例化体积粒子（蒸汽、地面尘环、水幕水雾、液氧排气白雾、上升烟柱、RCS 喷流），顶点着色器按模拟时间解析计算生命周期，支持暂停 / 倒放 / 跳转 |
 | **热浪与火光** | 自定义 Heat-Haze 后处理 Shader（按火焰屏幕投影范围做噪声折射）、2 盏动态火焰点光源、火焰泛光 Sprite、Bloom |
 | **时间轴** | T−30s → T+240s 统一模拟时钟。所有对象状态都是 `(t, 任务参数, 手动覆盖)` 的纯函数 —— 暂停、倒放、0.25×–10× 变速、拖动时间轴、关键节点跳转均保持一致 |
-| **摄像机** | 6 种手动视角（发射塔全景 / 底部仰视 / 机械臂视角 / 地面追踪 / 火箭跟随 / 自由观察）+ 9 镜头电影运镜 + 追踪目标切换（星舰 / 助推器）+ 自由视角 OrbitControls；高空段自动切换为弧形地球背景构图 |
-| **控制面板** | 任务控制、时间轴、倍速、分离时刻参数、摄像机、截图；遥测、发动机 3-10-20 交互布局、火焰/烟雾调节、机械臂手动滑杆 |
-| **画质档位** | HIGH / MED / LOW：渲染分辨率上限、Bloom、热浪、阴影、粒子显示比例 |
+| **摄像机** | 6 种手动视角（发射塔全景 / 底部仰视 / 机械臂视角 / 地面追踪 / 火箭跟随 / 自由观察）+ **10 镜头电影运镜**（新增第 8 镜头 `boostback`：返航点火推近追焦；`catch` 为第 10 镜头）+ 追踪目标切换（星舰 / 助推器）+ 自由视角 OrbitControls；高空段自动切换为弧形地球背景构图 |
+| **控制面板** | 任务控制、时间轴、倍速、分离时刻参数、摄像机、截图；遥测、发动机 3-10-20 交互布局、火焰/烟雾调节、机械臂手动滑杆；右上角语言切换与音效开关 |
+| **音效** | 纯 WebAudio 程序化合成（无外部音频文件）：助推器低频轰鸣与次低频、星舰引擎带通噪声、喷水 / 蒸汽嘶声、RCS 翻转喷气；增益 / 滤波频率随推力、离地高度、真空度、水冷强度与暂停 / 拖动时间轴确定性变化；右上角 `SND` 按钮开启（默认关闭以符合自动播放策略） |
+| **界面语言** | 自动中 / 英文（非中文浏览器默认英文）+ `?lang=en/zh` + 右上角手动切换按钮（写入 `localStorage` 记住选择）；静态文本字典 + 动态 `loc()` 翻译；语言按钮本身保留「EN / 中文」目的语标签 |
+| **画质档位** | HIGH / MED / LOW：渲染分辨率上限、Bloom、热浪、阴影、粒子显示比例；小屏触控设备默认 MED |
+| **构建 / 测试** | `tools/test/` 无头回归套件（单元 / 主流程 / 中英文 / 捕获 / 闪烁帧差分 / 单文件 / 性能），`npm test` 一键运行 |
 
 ---
 
@@ -100,6 +108,8 @@ npm run build      # 使用 tools/build.mjs + 随附的 esbuild 二进制
 - **保存当前画面**：将当前 3D 视口（经过后处理）导出为 PNG，文件名含任务时刻
 - **QUALITY**：HIGH / MED / LOW 画质档位
 - **自由观察**：鼠标左键拖动旋转、滚轮缩放、双击视口退出自由观察回到发射塔全景
+- **语言切换（EN / 中文）**：右上角按钮切换整页语言并记住选择（等价于 `?lang=en/zh`）
+- **音效（SND）**：右上角按钮开启 / 关闭程序化模拟音效（默认关闭）；开启后根据当前推力、水冷、上升与真空状态实时变化
 
 ### 键盘快捷键
 
@@ -134,7 +144,7 @@ npm run build      # 使用 tools/build.mjs + 随附的 esbuild 二进制
 | T+sep+7.8s → +21.0s | 助推器返航点火 | 中心 3 台再次点火（尾焰朝前进方向），助推器减速、掉头并朝发射场方向飞回 |
 | T+sep+21s → +86s | 助推器返场 | 助推器绕质心转回竖直（发动机朝下），沿平滑曲线飞回并下降到发射塔上方 160 m |
 | T+sep+86s → +102s | 着陆点火 | 助推器竖直下降，中心 3 台再次点火减速；机械臂滑车回到捕获高度并保持张开 |
-| T+sep+102s | 筷子捕获 | 助推器落回发射台，滑车降至 72 m（栅格翼下方箭体）后左右筷子臂闭合夹持，完成回收（电影运镜切入第 9 镜头） |
+| T+sep+102s | 筷子捕获 | 助推器落回发射台，滑车降至 72 m（栅格翼下方箭体）后左右筷子臂闭合夹持，完成回收（电影运镜切入第 10 镜头） |
 | T+sep+112s（上限 T+222s） | SECO | 星舰发动机关机，进入滑行段（演示结束于 T+240s） |
 
 ---
@@ -146,44 +156,49 @@ starship-launch-simulator/
 ├── starship-launch-simulator.html   # ★ 自包含单文件产物，双击即可运行
 ├── index.html                       # 模块化入口（开发 / 本地服务器）
 ├── server.mjs                       # 零依赖静态服务器
-├── package.json                     # 启动 / 构建脚本（无运行时 npm 依赖）
+├── package.json                     # 启动 / 构建 / 测试脚本（无运行时 npm 依赖）
 ├── README.md
 ├── dist/index.html                  # 单文件产物的副本
 ├── tools/
-│   ├── build.mjs                    # esbuild 打包 + CSS/字体/JS/模型/贴图内联
-│   ├── make_ocean_assets.mjs        # 离线生成无缝海面法线 / 涌浪细节贴图
+│   ├── build.mjs                    # esbuild 打包 + CSS/字体/JS/模型/贴图内联（24 项二进制资产）
+│   ├── make_ocean_assets.mjs        # 离线生成无缝海面法线 / 涌浪细节 / 泡沫遮罩贴图
+│   ├── convert_coast_assets.py      # Blender 离线脚本：海岸 .blend → 精简 GLB + PBR JPEG 贴图
+│   ├── split_vehicle_glb.py         # Blender 离线脚本：箭体 GLB 拆分襟翼 / 栅格翼 / 喷管关节节点
+│   ├── test/                        # 无头回归测试（run / unit / regression / i18n / catch / flicker / standalone / perf）
 │   └── bin/esbuild                  # macOS arm64 构建工具
 ├── vendor/
 │   ├── three.module.js              # Three.js r160
 │   ├── addons/                      # OrbitControls、EffectComposer、UnrealBloomPass、GLTFLoader、BufferGeometryUtils…
-│   ├── models/                      # ★ 复用 GLB：starship-v3-ship / starship-v3-booster（uchusen-rockets，CC BY 4.0）
+│   ├── models/                      # ★ 复用 GLB：starship-v3-ship / starship-v3-booster（uchusen-rockets，CC BY 4.0；含关节节点）
 │   ├── earth/                       # ★ NASA Blue Marble 地球贴图（昼/云/夜/海洋遮罩，web 优化版）
-│   ├── ocean/                       # 海面预滤波法线 / 涌浪细节贴图（tools/make_ocean_assets.mjs 生成）
-│   ├── coast/                       # ★ 复用 aerial_beach_01 滩涂 PBR 贴图（Poly Haven，CC0）
+│   ├── ocean/                       # 海面预滤波法线 / 涌浪细节 / 泡沫遮罩贴图（tools/make_ocean_assets.mjs 生成）
+│   ├── coast/                       # ★ aerial_beach_01 滩涂贴图 + coast_line_01 / coastal_cliff_01 / coast_land_rocks_02 GLB 与贴图（Poly Haven，CC0）
 │   └── fonts/                       # Chakra Petch / JetBrains Mono（OFL）
 ├── ASSET_ATTRIBUTION.md             # 第三方资产署名与许可证
 └── src/
     ├── main.js                      # 启动流程、资产预加载、主循环
-    ├── assets.js                    # 资产清单与预加载（GLB + 地球 + 海面 + 滩涂贴图）
+    ├── assets.js                    # 资产清单与预加载（24 项资产：2 箭体 GLB + 3 海岸 GLB + 地球/海面/滩涂/海岸贴图）
+    ├── audio.js                     # WebAudio 程序化音效（发动机 / 水冷 / RCS）
     ├── config.js                    # 任务配置、发动机定义（与 GLB 实际布局对齐）、阶段、事件、视角
-    ├── styles.css                   # 任务控制中心 UI 样式
+    ├── i18n.js                      # 语言检测（?lang / localStorage / 浏览器）+ 静态字典 + switchLang()
+    ├── styles.css                   # 任务控制中心 UI 样式（含触控 / 窄屏优化）
     ├── sim/
-    │   ├── trajectory.js            # 统一弹道表（遥测）＋ 分离后真实比例视觉轨迹（质心翻转 / 返航）
+    │   ├── trajectory.js            # 统一弹道表（遥测，含平滑梯形速度剖面返场）＋ 分离后真实比例视觉轨迹（质心翻转 / 返航）
     │   ├── engines.js               # 自动点火时序、节流包络、热分离、水冷、机械臂自动姿态
-    │   └── simulation.js            # 唯一状态源：时间、播放、参数、视角、手动覆盖
+    │   └── simulation.js            # 唯一状态源：时间、播放、参数、视角、手动覆盖、移动端默认画质
     ├── three/
     │   ├── Simulator.js             # 渲染编排：每帧从 sim 状态求值并驱动所有子系统
-    │   ├── environment.js           # 天空 / 贴图化稳定海面 / 滩涂 PBR / 地形 / 建筑 / 地球球体与大气壳 / 局部↔地球淡入淡出 / 灯光
-    │   ├── rocket.js                # GLB 箭体装配、喷口 FX 锚点、热分离光环、材质环境/太空响应
+    │   ├── environment.js           # 天空 / 贴图化海面(泡沫+岸线碎浪) / 滩涂 PBR / 海岸地形资产 / 地形 / 建筑 / 地球球体与大气壳 / 局部↔地球淡入淡出 / 灯光
+    │   ├── rocket.js                # GLB 箭体装配、关节动画(襟翼/栅格翼/喷管)、喷口 FX 锚点、热分离光环、材质环境/太空响应
     │   ├── tower.js                 # 发射台、塔架、滑车、筷子臂、水幕、照明灯杆
     │   ├── flames.js                # 39 路发动机火焰 + 热分离喷流 + 火焰辉光
     │   ├── smoke.js                 # 确定性 GPU 体积粒子（蒸汽/尘环/水雾/白雾/烟柱/RCS/火花）
-    │   ├── CameraDirector.js        # 6 视角 + 9 镜头电影运镜 + OrbitControls 接管
+    │   ├── CameraDirector.js        # 6 视角 + 10 镜头电影运镜（含 boostback 推近镜头）+ OrbitControls 接管
     │   ├── postfx.js                # RenderPass → HeatHaze → Bloom → OutputPass
     │   ├── materials.js             # 程序化贴图（不锈钢、隔热瓦、混凝土、地形）与材质
     │   └── geometry.js              # 几何工具函数
     └── ui/
-        └── ui.js                    # 控制面板、遥测、发动机地图、时间轴、快捷键
+        └── ui.js                    # 控制面板、遥测、发动机地图、时间轴、快捷键、语言/音效按钮
 ```
 
 ### 数据流（单一时间轴）
@@ -211,12 +226,14 @@ composer.render()  ──►  UI.update(view) 刷新遥测 / 指示器 / 滑杆
 
 ### 视觉近似说明（诚实标注）
 
-- **弹道**：用解析积分得到演示级 stack / ship / booster 轨迹，并非真实轨道力学；返航加速度为演示级参数，随分离时刻对应的速度等比缩放，使任意分离配置下助推器都会掉头、减速并朝发射场方向下降
+- **弹道**：用解析积分得到演示级 stack / ship / booster 轨迹，并非真实轨道力学；返航加速度为演示级参数，随分离时刻对应的速度等比缩放，使任意分离配置下助推器都会掉头、减速并朝发射场方向下降。物理助推器返场表格在 `tSep+21s → +102s` 改用**平滑梯形速度剖面**（短 smootherstep 加速/减速段 + 匀速巡航段）替代三次 Hermite 插值，避免大分离时刻（125 s）的过冲峰值：tSep=85 / 100 / 125 的返场速度峰值分别约 1.08 / 1.56 / 2.57 km/s，均低于分离瞬间速度
 - **热分离与翻转（物理化处理）**：分离点视觉世界坐标与堆叠状态严格连续（星舰从助推器顶部出发，无位置跳变/穿模）；分离后近场运动在视觉空间以真机尺寸 1:1 积分：星舰沿自身轴线推力加速脱离，助推器关机滑行，RCS 冷气喷流绕**质心**（35 m）将其平滑翻转 180°，翻转完成后中心 3 台发动机以尾焰朝前进方向的方式点火（反向推力），使助推器减速、速度反向并返回；翻转 / 返航期间姿态与推力方向始终一致，摄像机随两器间距平滑后拉以保持两者同框
 - **高度显示**：模拟高度（km）通过 `visualScalar(km) = 180·√km + 8·km` 压缩为视觉世界坐标，使 0–300 km 的上升在实时 3D 中可读；遥测数值由同一模拟状态计算
 - **地球与尺度**：地面段是平面近似；当相机视觉高度升至约 430–760 m 时，地面局部场景按透明度淡出，由半径约 115 km 的可视化地球球体接管（约真实地球 6371 km 的 1:55 压缩比例，以保持“真实 300 km 高度 ≈ 17° 地平线俯角”的观感）。球体用 NASA Blue Marble 昼/云/夜/海洋贴图与 GLSL 着色器渲染，并按 Boca Chica（25.96°N, 97.15°W）对齐挂点；为使轨道视角下地表清晰可读，地球采用较高的“午后太阳”方向照明，与地面段的低角度夕阳并非同一光源方向。地球球体是风格化可视化，不是精确 GIS / 轨道光照仿真
-- **海面**：原先的程序化“每像素 hash 噪声 + 有限差分法线 + 高频高光”在掠射角下像素足迹估算偏小，导致镜头移动时持续闪烁；现已彻底替换为**预滤波贴图海面**：无缝海面法线 / 涌浪细节贴图由 `tools/make_ocean_assets.mjs` 离线生成并启用硬件 mipmap + 各向异性过滤（各向异性纹理过滤会随距离自动抹平高频法线），着色器内不再有任何程序化噪声或 `floor()` 闪烁项；两层法线按模拟时间缓慢滚动，远海法线逐渐压平且太阳高光瓣随距离变宽。实时截图差分验证：镜头移动时海面区域帧间差异接近天空背景，无闪烁噪点。资产库中 `starbase_env/aerial_beach_01` 为滩涂沙地 PBR 贴图（并非海水动画贴图），已用于海岸滩涂；高空海面由 NASA 地球贴图接管
-- **GLB 箭体**：可见网格来自可复用资产库的 GLB（Starship Block 3 / Superheavy V3，CC BY 4.0，署名见 `ASSET_ATTRIBUTION.md`），保留了其不锈钢、隔热瓦、发动机、栅格翼与襟翼细节；GLB 按材质合并，襟翼/栅格翼未做独立关节动画。飞行姿态、发动机摆动（火焰方向）、33+6 路尾焰、热分离光环/喷流、烟火光照与环境/太空材质响应均为本模拟器运行时叠加
+- **海面**：原先的程序化“每像素 hash 噪声 + 有限差分法线 + 高频高光”在掠射角下像素足迹估算偏小，导致镜头移动时持续闪烁；现已彻底替换为**预滤波贴图海面**：无缝海面法线 / 涌浪细节 / 泡沫遮罩贴图（泡沫图 RGB 通道分别存放大块泡沫、拉长水纹与细泡）由 `tools/make_ocean_assets.mjs` 离线生成并启用硬件 mipmap + 各向异性过滤；着色器内不再有任何程序化噪声或 `floor()` 闪烁项；多层法线按模拟时间缓慢滚动，远海法线逐渐压平且太阳高光瓣随距离变宽；浪峰白色泡沫由泡沫遮罩与涌浪 crest 阈值混合，岸线碎浪用与陆地网格相同的海岸线解析公式生成并向海侧衰减，前 20 秒随 `uTime` 冻结保持静止。实时截图差分验证（`tools/test/flicker.mjs`）：T+8→T+98 扫描峰值 ~1.5k 像素（320×200，60 fps），岸线段 t≈15.4 单帧 ~4.4k 像素（640×400，远低于修复 z-fighting 前的 33,987）。资产库中 `starbase_env/aerial_beach_01` 为滩涂沙地 PBR 贴图（并非海水动画贴图），已用于海岸滩涂；高空海面由 NASA 地球贴图接管
+- **海岸地形素材**：`coast_line_01` / `coastal_cliff_01` / `coast_land_rocks_02` 由 `tools/convert_coast_assets.py` 在 Blender 中取 LOD3 并网格减面（约 3.0 万 / 2.6 万 / 1.9 万面）、导出 GLB 并把 diffuse / normal / rough 转为 JPEG；运行时按远岸沙丘滩线（两侧远段）、两侧陆地岩崖与散落海滩礁石布置，实例合并为每个素材 1 个网格（共 3 个 draw call），使用负 `polygonOffset` 与适度提亮以避免与滩涂/海面 z-fighting。这些扫描地形不是无缝可平铺素材，因此作为局部地形特征布置而非整条海岸平铺
+- **GLB 箭体**：可见网格来自可复用资产库的 GLB（Starship Block 3 / Superheavy V3，CC BY 4.0，署名见 `ASSET_ATTRIBUTION.md`），保留了其不锈钢、隔热瓦、发动机、栅格翼与襟翼细节；`tools/split_vehicle_glb.py` 重新导出了独立节点：星舰 4 片襟翼（围绕箭体轴铰链节点偏转，随堆叠飞行 / 分离 / 再入 / SECO 状态变化）、助推器 3 片栅格翼（发射前收拢贴体、分离后展开）与中心 3 台发动机喷管（随 gimbal 摆动）；其余喷管仍为静态网格，火焰方向由喷口锚点摆动体现。飞行姿态、33+6 路尾焰、热分离光环/喷流、烟火光照与环境/太空材质响应均为本模拟器运行时叠加
+- **音效**：全部由 WebAudio 节点实时合成（循环噪声缓冲 + 低通 / 带通 / 高通滤波 + 增益调制），不是真实录音；默认关闭，点击右上角 SND 后开启
 - **水冷**：喷水环弧线为解析曲线 Shader，蒸汽 / 水雾由体积粒子近似
 - **质感**：采用 PBR + 半镜头电影化调色，属于风格化写实，而非照片级数字孪生
 
@@ -230,23 +247,28 @@ composer.render()  ──►  UI.update(view) 刷新遥测 / 指示器 / 滑杆
 | MED | `min(devicePixelRatio, 1.25)` | 开（Bloom 减弱） | 开 | 74% |
 | LOW | 1.0 | 关 | 关 | 42% |
 
-- 重复结构（塔架格构、筷子臂桁架、发射台支架、管线、储罐等）使用 `mergeGeometries` 合并绘制
-- 烟雾与火花使用 `InstancedBufferGeometry` 实例化（各 1 次 Draw Call）；GLB 箭体按材质合并为 8 个网格（整箭约 18.7 万三角面）
-- 海面全部信号来自预滤波、mipmap + 各向异性过滤的无缝贴图；无程序化噪声 / hash 闪烁项；远海法线随距离压平、高光瓣随距离变宽；滚动相位由模拟时间驱动，暂停 / 倒放同样稳定
-- 在 1440×900 下实测约 60 fps（DPR 1 所有档位；DPR 2 下 HIGH 上限 1.5、MED 1.25、LOW 1.0 均为约 60 fps；资产首次加载与着色器预热后的稳定值）
-- 粒子上限、阴影与后处理可通过画质档位即时切换，无需刷新
+- 重复结构（塔架格构、筷子臂桁架、发射台支架、管线、储罐等）使用 `mergeGeometries` 合并绘制；海岸地形素材也按素材合并（3 个网格）
+- 烟雾与火花使用 `InstancedBufferGeometry` 实例化（各 1 次 Draw Call）；GLB 箭体按材质 + 关节节点拆分为 8 个主材质网格 + 4 片襟翼 + 3 片栅格翼 + 3 个喷管节点（整箭约 18.7 万三角面）
+- 海面全部信号来自预滤波、mipmap + 各向异性过滤的无缝贴图；无程序化噪声 / hash 闪烁项；远海法线随距离压平、高光瓣随距离变宽；滚动相位由模拟时间驱动，暂停 / 倒放同样稳定；泡沫 / 岸线碎浪同样只用无缝贴图与平滑函数
+- **实测帧率（2026-12-15，`npm run test:perf`，无头 Chromium + ANGLE Metal，1440×900，liftoff 场景 t=2.4 s，1.6 s 采样）**：
+  - DPR 1：HIGH / MED / LOW 均约 **60 fps**（ascent t=20 与 boostback t=111 亦约 60 fps）
+  - DPR 2：HIGH 约 **37–40 fps**、MED 约 **47–48 fps**、LOW 约 **60 fps**（HIGH 分辨率上限 1.5、MED 1.25、LOW 1.0；帧率随 GPU 与窗口尺寸变化，真实浏览器可能有差异）
+  - 移动端视口 390×844、DPR 3、触控（默认 MED）：约 **60 fps**
+- 单文件约 23 MB，实测 `file://` 加载 + 首帧约 2 s（无头 Chromium）
 
 ---
 
 ## 7. 技术栈与依赖
 
 - **Three.js r160**（`vendor/three.module.js` + 官方 addons，含 GLTFLoader，随项目分发，MIT License）
-- **高级可复用资产**：`starship-v3-ship.glb` / `starship-v3-booster.glb`（uchusen-rockets，CC BY 4.0）；NASA Blue Marble 地球贴图（Public Domain，由 8K 源图压缩为 web 版本）；`aerial_beach_01` 滩涂 PBR 贴图（Poly Haven，CC0）；完整署名见 `ASSET_ATTRIBUTION.md`
+- **高级可复用资产**：`starship-v3-ship.glb` / `starship-v3-booster.glb`（uchusen-rockets，CC BY 4.0；经 `tools/split_vehicle_glb.py` 重导关节节点）；NASA Blue Marble 地球贴图（Public Domain，由 8K 源图压缩为 web 版本）；`aerial_beach_01` 滩涂 PBR 贴图 + `coast_line_01` / `coastal_cliff_01` / `coast_land_rocks_02` 海岸地形（Poly Haven，CC0；经 `tools/convert_coast_assets.py` 减面转换）；完整署名见 `ASSET_ATTRIBUTION.md`
 - **WebGL 2 / 自定义 GLSL**：天空、贴图化稳定海面、地球与大气辉光、火焰、水幕、烟雾、热浪后处理
 - **原生 ES Modules + DOM/CSS UI**：无 React / 构建时仅用 esbuild；界面采用 Chakra Petch + JetBrains Mono 字体（SIL OFL，随项目分发）
 - **OrbitControls**：自由观察
 - **自定义粒子系统**：GPU 解析式体积粒子 + 实例化火花
 - **EffectComposer / UnrealBloomPass / OutputPass**：电影后处理
+- **WebAudio API**：程序化环境 / 发动机音效（无外部音频资源）
+- **测试**：纯 Node 断言 + Playwright 无头 Chromium（GPU / WebGL）回归；运行 `npm test`
 
 未使用 GSAP：为保证任意时间跳转与倒放的一致性，镜头、机械臂与关键帧动画均实现为模拟时间的确定性函数（而非运行期 Tween 时间线）。
 
@@ -261,7 +283,7 @@ composer.render()  ──►  UI.update(view) 刷新遥测 / 指示器 / 滑杆
 - [x] 水冷却喷水 + 蒸汽 / 烟雾动态扩散（体积噪声、透明度变化、风扰、受火光染色）
 - [x] 筷子机械臂真实轴心层级，左右臂独立旋转，滑车独立升降，自动 + 手动控制
 - [x] 连续升空、重力转向、节流、热分离、助推器翻转 + 返航点火、星舰二级继续飞行、SECO 滑行
-- [x] 6 种可切换摄像机视角 + 9 镜头电影运镜 + 追踪目标切换 + 退出到自由观察
+- [x] 6 种可切换摄像机视角 + 10 镜头电影运镜（含独立的返航点火推近镜头）+ 追踪目标切换 + 退出到自由观察
 - [x] 时间轴拖动 / 暂停 / 倒放 / 0.25×–10× 变速 / 章节跳转 / 级间分离时刻可配置
 - [x] 33 台发动机逐台手动点火控制（含全部点火 / 全部关闭 / 星舰 6 台）
 - [x] 烟雾浓度 / 火焰强度滑杆
@@ -273,6 +295,12 @@ composer.render()  ──►  UI.update(view) 刷新遥测 / 指示器 / 滑杆
 - [x] 高空/太空段带大气辉光的弧形地球剪影（NASA Blue Marble 高清贴图，按发射场地理坐标对齐）
 - [x] 物理化热分离：星舰自助推器顶部连续脱离、助推器绕质心 RCS 翻转、返航点火后飞回发射塔、着陆点火减速并被筷子机械臂捕获回收（分离时刻 85–125 s 均可配置且连续）
 - [x] 复用资产库滩涂素材 `aerial_beach_01`（漫反射 / 法线 / 粗糙度）作为海岸沙地 PBR 贴图
+- [x] 接入 `coast_line_01` / `coastal_cliff_01` / `coast_land_rocks_02` 海岸地形（Blender 减面转 GLB + PBR JPEG），实例合并绘制
+- [x] 海面泡沫 / 白浪 / 岸线碎浪增强（离线无缝 `ocean_foam.jpg` + 岸线解析公式），帧差分回归通过
+- [x] GLB 关节动画：星舰 4 片襟翼偏转、助推器 3 片栅格翼收拢/展开、中心 3 台喷管随 gimbal 摆动
+- [x] 物理助推器返场采用平滑梯形速度剖面（无 Hermite 过冲，返场峰值低于分离速度）
+- [x] 右上角中 / 英文切换按钮（持久化）+ `?lang=` 参数；程序化 WebAudio 音效开关；移动端/触控样式与默认 MED 画质
+- [x] 仓库内 `tools/test/` 自动化回归套件（`npm test`）：单元 / 主流程 / 中英文 / 捕获 / 闪烁帧差分 / 单文件 / 性能
 - [x] 模块化目录、启动说明、依赖清单；单文件离线版本
 
 ---
@@ -283,11 +311,12 @@ composer.render()  ──►  UI.update(view) 刷新遥测 / 指示器 / 滑杆
 
 | 素材 | 位置（本工程） | 来源 / 许可 |
 | --- | --- | --- |
-| Super Heavy V3 箭体模型 | `vendor/models/starship-v3-booster.glb` | 改自 “SpaceX Starship Superheavy V3” by Ijsz23（CC BY 4.0），uchusen-rockets 打包 |
-| Starship Block 3 二级模型 | `vendor/models/starship-v3-ship.glb` | 改自 “SpaceX Starship Block 3” by Clarence365（CC BY 4.0），uchusen-rockets 打包 |
+| Super Heavy V3 箭体模型 | `vendor/models/starship-v3-booster.glb` | 改自 “SpaceX Starship Superheavy V3” by Ijsz23（CC BY 4.0），uchusen-rockets 打包；`tools/split_vehicle_glb.py` 拆分栅格翼与中心 3 喷管关节节点后重导 |
+| Starship Block 3 二级模型 | `vendor/models/starship-v3-ship.glb` | 改自 “SpaceX Starship Block 3” by Clarence365（CC BY 4.0），uchusen-rockets 打包；`tools/split_vehicle_glb.py` 拆分 4 片襟翼关节节点后重导 |
 | 地球贴图（昼面 / 云层 / 夜景灯光 / 海洋遮罩） | `vendor/earth/earth_*.jpg` | NASA Visible Earth *Blue Marble*（公共领域）；由 `earth_8k` 8K 源图压缩为 6144/3072/4096/2048 尺寸以控制单文件体积 |
 | 滩涂沙地 PBR 贴图（漫反射 / 法线 / 粗糙度） | `vendor/coast/beach_*.jpg` | 复用资产库 `starbase_env/aerial_beach_01`（Poly Haven，CC0 1.0），压缩为 1024 / 1024 / 512 |
-| 海面法线 / 涌浪细节贴图 | `vendor/ocean/ocean_normal.jpg`、`ocean_detail.jpg` | 本项目 `tools/make_ocean_assets.mjs` 离线生成（周期性方向波谱叠加，完全无缝，原创） |
+| 海岸地形模型与贴图（沙丘滩线 / 岩崖 / 礁石） | `vendor/coast/coast_line.glb`、`coastal_cliff.glb`、`coast_land_rocks.glb` 与 `coast_line_*.jpg`、`coastal_cliff_*.jpg`、`coast_land_rocks_*.jpg` | 复用资产库 `starbase_env/coast_line_01`、`coastal_cliff_01`、`coast_land_rocks_02`（Poly Haven，CC0 1.0）；LOD3 减面转 GLB，贴图压缩为 1024 / 512 / 256 |
+| 海面法线 / 涌浪细节 / 泡沫遮罩贴图 | `vendor/ocean/ocean_normal.jpg`、`ocean_detail.jpg`、`ocean_foam.jpg` | 本项目 `tools/make_ocean_assets.mjs` 离线生成（周期性方向波谱 + 周期值噪声泡沫场，完全无缝，原创） |
 
 完整的第三方署名文本见 [`ASSET_ATTRIBUTION.md`](ASSET_ATTRIBUTION.md)。发射塔、发射台、水幕、火焰、烟雾、地球 / 大气着色器、UI 与模拟逻辑均为本项目原创。本项目为非官方教学 / 演示作品，与 SpaceX 无关联。
 
@@ -301,5 +330,6 @@ composer.render()  ──►  UI.update(view) 刷新遥测 / 指示器 / 滑杆
 | 端口 4173 被占用 | `node server.mjs 8080 .` 换端口访问 |
 | 修改源码后单文件未更新 | 运行 `npm run build` 重新生成 |
 | 需要更低负载 | 切换右上角 `LOW` 档或降低窗口分辨率 |
-| 首次打开约 1–2 秒白/进度画面 | 单文件内嵌 3.8 MB GLB、4.4 MB 地球贴图与约 1 MB 海面 / 滩涂贴图，属于正常加载；进度条会显示资产加载步骤 |
+| 首次打开约 1–2 秒白/进度画面 | 单文件内嵌约 8.1 MB 箭体 GLB、4.4 MB 地球贴图、3.9 MB 海岸地形与贴图、约 0.2 MB 海面贴图（共 24 项二进制资产），属于正常加载；进度条会显示资产加载步骤 |
+| 自动化测试失败 / Playwright 找不到 | 确保已安装 Playwright（`npm i -g playwright`）；`npm run test:unit` 不需要浏览器；性能与闪烁测试耗时较长 |
 | 高空画面与低空构图风格不同 | 相机视觉高度 430–760 m 区间会从局部海岸场景淡出并由地球球体接管（详见「视觉近似说明」） |

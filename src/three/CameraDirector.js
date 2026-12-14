@@ -30,9 +30,10 @@ export function getCineShots(tSep) {
     { id: 'liftoff',   num: 4, start: -0.2,  end: 7.5,   blend: 0,   zh: '起飞 · 水汽与烈焰', en: 'LIFTOFF', fn: poseLiftoffCine, shake: 0.55 },
     { id: 'ascent',    num: 5, start: 7.5,   end: 50,    blend: 1.0, zh: '上升追踪', en: 'ASCENT TRACK', fn: poseAscentCine, shake: 0.15 },
     { id: 'high',      num: 6, start: 50,    end: tSep - 7.5, blend: 1.6, zh: '高空飞行', en: 'HIGH ALTITUDE', fn: poseHighCine, shake: 0.1 },
-    { id: 'staging',   num: 7, start: tSep - 7.5, end: tSep + 22, blend: 0.45, zh: '级间热分离', en: 'HOT-STAGING & SEPARATION', fn: poseStagingCine, shake: 0.28 },
-    { id: 'ship',      num: 8, start: tSep + 22, end: tSep + 88, blend: 1.6, zh: '星舰二级飞行', en: 'SHIP ASCENT', fn: poseShipCine, shake: 0.08 },
-    { id: 'catch',     num: 9, start: tSep + 88, end: 1e9, blend: 0, zh: '助推器回收 · 筷子捕获', en: 'BOOSTER CATCH', fn: poseCatchCine, shake: 0.16 }
+    { id: 'staging',   num: 7, start: tSep - 7.5, end: tSep + 7.6, blend: 0.45, zh: '级间热分离', en: 'HOT-STAGING & SEPARATION', fn: poseStagingCine, shake: 0.28 },
+    { id: 'boostback', num: 8, start: tSep + 7.6, end: tSep + 24, blend: 1.2, zh: '助推器返航点火', en: 'BOOSTBACK BURN', fn: poseBoostbackCine, shake: 0.22 },
+    { id: 'ship',      num: 9, start: tSep + 24, end: tSep + 88, blend: 1.4, zh: '星舰二级飞行', en: 'SHIP ASCENT', fn: poseShipCine, shake: 0.08 },
+    { id: 'catch',     num: 10, start: tSep + 88, end: 1e9, blend: 0, zh: '助推器回收 · 筷子捕获', en: 'BOOSTER CATCH', fn: poseCatchCine, shake: 0.16 }
   ];
 }
 
@@ -109,24 +110,45 @@ function poseHighCine(frame, t) {
 
 function poseStagingCine(frame, t) {
   const tSep = frame.tSep;
-  const sepT = clamp(t - tSep, -7.5, 22);
+  const sepT = clamp(t - tSep, -7.5, 7.6);
   const sc = frame.ship.center, bc = frame.booster.center;
   const sepD = sc.distanceTo(bc);
   const mid = V().lerpVectors(bc, sc, 0.54);
   // pull back and widen progressively as the ship accelerates away so both
-  // vehicles stay framed through separation, the booster flip and boostback
-  const dist = Math.max(340, 235 + 1.18 * sepD);
+  // vehicles stay framed through ignition, separation and the RCS flip
+  const dist = Math.max(330, 235 + 1.18 * sepD);
+  const push = smoothstep(-7.5, 7.6, t - tSep);
   const pos = V(
     mid.x - 16 + 0.35 * sepT,
     mid.y + 6 + 0.42 * sepT,
-    mid.z + dist
+    mid.z + dist - 18 * push
   );
   const target = V(mid.x + 0.16 * sepT, mid.y + 2, mid.z);
-  return { pos, target, fov: 40 };
+  return { pos, target, fov: 40 - 1.5 * push };
+}
+
+/* Booster boostback burn: close push-in on the flipped booster as its centre 3
+ * engines relight pointing retrograde, while the ship pulls away out of frame. */
+function poseBoostbackCine(frame, t) {
+  const t0 = frame.tSep + 7.6;
+  const t1 = frame.tSep + 24;
+  const push = easeInOut(clamp((t - t0) / 11, 0, 1));
+  const bc = frame.booster.center;
+  // early in the shot the focus leans toward the ship so the separation reads;
+  // the bias decays as the camera pushes in and the ship leaves the frame
+  const bias = 0.24 * (1 - smoothstep(0, 6.5, t - t0));
+  const focus = V().lerpVectors(bc, frame.ship.center, bias);
+  // camera sits off to the side and slightly below the booster CoM, then
+  // pushes in and drifts around it to follow the retro-burn plume
+  const R = lerp(205, 130, push);
+  const az = lerp(0.92, 0.58, push);
+  const hy = lerp(-24, -8, push);
+  const pos = V(focus.x + Math.sin(az) * R, focus.y + hy, focus.z + Math.cos(az) * R);
+  return { pos, target: focus, fov: lerp(45, 41, push) };
 }
 
 function poseShipCine(frame, t) {
-  const t0 = frame.tSep + 22;
+  const t0 = frame.tSep + 24;
   const lt = Math.max(0, t - t0);
   const sp = frame.ship;
   const pull = smoothstep(frame.tSeco - 3, frame.tSeco + 12, t);

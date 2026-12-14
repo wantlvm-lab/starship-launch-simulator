@@ -7,7 +7,11 @@
   "scripts": {
     "start": "node server.mjs 4173 .",
     "dev": "node server.mjs 4173 .",
-    "build": "node tools/build.mjs"
+    "build": "node tools/build.mjs",
+    "test": "node tools/test/run.mjs",
+    "test:unit": "node tools/test/unit.mjs",
+    "test:perf": "node tools/test/run.mjs perf",
+    "test:flicker": "node tools/test/run.mjs flicker"
   },
   "engines": {
     "node": ">=18"

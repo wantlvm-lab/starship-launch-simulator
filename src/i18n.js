@@ -1,14 +1,28 @@
 /* ============================================================================
- *  Runtime language — follow the browser language.
- *  An English browser gets the fully English UI; Chinese (or anything else)
- *  keeps the default Chinese UI. `?lang=en` / `?lang=zh` overrides for testing.
+ *  Runtime language.
+ *  Priority: ?lang=zh|en query override → saved choice (localStorage) →
+ *  browser language. Chinese browsers get Chinese; English and every other
+ *  non-Chinese language get the fully English UI. The in-app language button
+ *  writes the saved choice and reloads with the matching ?lang= parameter.
  * ========================================================================== */
+
+export const LANG_STORAGE_KEY = 'starship.lang';
+
+function readSavedLang() {
+  try {
+    const v = localStorage.getItem(LANG_STORAGE_KEY);
+    if (v === 'en' || v === 'zh') return v;
+  } catch (e) { /* storage may be unavailable on file:// */ }
+  return null;
+}
 
 function detectLang() {
   try {
     const q = new URLSearchParams(location.search).get('lang');
     if (q === 'en' || q === 'zh') return q;
   } catch (e) { /* ignore */ }
+  const saved = readSavedLang();
+  if (saved) return saved;
   const prefs = (navigator.languages && navigator.languages.length)
     ? navigator.languages : [navigator.language || 'zh'];
   for (const p of prefs) {
@@ -24,6 +38,19 @@ export const IS_EN = LANG === 'en';
 
 /** Pick the Chinese or English string for the active language. */
 export const loc = (zh, en) => (IS_EN ? en : zh);
+
+/** Persist the chosen language and reload the page in that language. */
+export function switchLang(next) {
+  const lang = next === 'zh' ? 'zh' : 'en';
+  try { localStorage.setItem(LANG_STORAGE_KEY, lang); } catch (e) { /* ignore */ }
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set('lang', lang);
+    location.href = url.href;
+  } catch (e) {
+    location.reload();
+  }
+}
 
 /* --------------------------------------------------------------------------
  *  Static markup dictionary (index.html). Keys are trimmed text-node values.
@@ -84,6 +111,8 @@ const TEXT_MAP = {
 
 const ATTR_MAP = {
   '渲染画质': 'Render quality',
+  '切换语言': 'Switch language',
+  '音效开关': 'Sound toggle',
   '任务控制': 'Mission Control',
   '收起面板': 'Collapse panel',
   '播放 / 暂停（空格）': 'Play / Pause (Space)',

@@ -4,7 +4,8 @@ import {
 } from '../config.js';
 import { engineStatus } from '../sim/engines.js';
 import { getCineShots, getShotInfo } from '../three/CameraDirector.js';
-import { IS_EN, loc } from '../i18n.js';
+import { IS_EN, loc, switchLang } from '../i18n.js';
+import { SimAudio } from '../audio.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -22,7 +23,7 @@ const ICONS = {
   orbit: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9.2" ry="4.1" transform="rotate(-28 12 12)"/><circle cx="12" cy="12" r="2.3"/><circle cx="19.3" cy="5.8" r="1.3"/></svg>'
 };
 
-const VIEW_TO_SHOT = { establish: 'wide', tower: 'arms', engines: 'engines', liftoff: 'ground', ascent: 'chase', high: 'chase', staging: 'chase', ship: 'chase', catch: 'wide' };
+const VIEW_TO_SHOT = { establish: 'wide', tower: 'arms', engines: 'engines', liftoff: 'ground', ascent: 'chase', high: 'chase', staging: 'chase', boostback: 'chase', ship: 'chase', catch: 'wide' };
 const STATE_LABEL = {
   off: loc('OFF / 关机', 'OFF'),
   prestart: loc('PRESTART / 预启动', 'PRESTART'),
@@ -82,7 +83,27 @@ export function createUI(sim, simulator) {
     'engCount', 'engineModeSeg', 'engineGroupSeg', 'engineMap', 'engDots', 'engInfoName', 'engInfoState', 'ringLegend', 'engAllOn', 'engAllOff',
     'engineHint', 'flameRange', 'flameVal', 'smokeRange', 'smokeVal', 'armModeSeg', 'armState', 'armSliders', 'armLRange', 'armRRange', 'armCRange',
     'armLVal', 'armRVal', 'armCVal', 'shotCaption', 'capKicker', 'capTitle', 'capEn', 'freeHint', 'keyHint', 'toast', 'flash', 'qualitySeg',
-    'panelRight', 'panelLeft', 'narrowBar', 'openLeft', 'openRight', 'clockBlock'].forEach(id => el[id] = document.getElementById(id));
+    'panelRight', 'panelLeft', 'narrowBar', 'openLeft', 'openRight', 'clockBlock', 'btnLang', 'btnSound'].forEach(id => el[id] = document.getElementById(id));
+  if (el.btnLang) {
+    el.btnLang.textContent = IS_EN ? '中文' : 'EN';
+    el.btnLang.title = loc('切换语言 · English', 'Switch language · 中文');
+    el.btnLang.setAttribute('aria-label', loc('切换语言', 'Switch language'));
+    el.btnLang.addEventListener('click', () => switchLang(IS_EN ? 'zh' : 'en'));
+  }
+  const audio = new SimAudio();
+  function syncSoundBtn() {
+    if (!el.btnSound) return;
+    el.btnSound.classList.toggle('on', audio.enabled);
+    el.btnSound.textContent = audio.enabled ? (IS_EN ? 'SND ON' : '音效 开') : (IS_EN ? 'SND' : '音效');
+    el.btnSound.title = audio.enabled ? loc('关闭音效', 'Mute sound') : loc('开启音效', 'Enable sound');
+    el.btnSound.setAttribute('aria-label', loc('音效开关', 'Sound toggle'));
+  }
+  syncSoundBtn();
+  if (el.btnSound) el.btnSound.addEventListener('click', async () => {
+    await audio.setEnabled(!audio.enabled);
+    syncSoundBtn();
+    toast(audio.enabled ? loc('音效已开启 · 模拟发动机与喷水噪声', 'Sound on · simulated engines and deluge') : loc('音效已关闭', 'Sound off'));
+  });
   // the engine-wrap class is optional in HTML
   const engineMapEl = $('#engineMap');
 
@@ -377,6 +398,7 @@ export function createUI(sim, simulator) {
   /* ================================================================== */
   function update(view) {
     if (!view) return;
+    audio.update(view);
     const t = sim.t, tSep = sim.tSep, tSeco = sim.tSeco;
     const stacked = view.stacked;
 
@@ -454,13 +476,12 @@ export function createUI(sim, simulator) {
     if (sim.cinematic) {
       const shots = getCineShots(tSep);
       const isSeco = liveShot.id === 'ship' && t >= tSeco - 1.2;
-      const isBoost = liveShot.id === 'staging' && t >= tSep + 7.6;
       const isCatch = liveShot.id === 'catch';
       const caught = isCatch && t >= tSep + MISSION.boosterCatchDt - 0.6;
       const capZh = isCatch ? (caught ? '筷子捕获 · 回收成功' : '助推器返场 · 着陆点火')
-        : isSeco ? '二级关机 · 滑行段' : isBoost ? '助推器返航点火' : liveShot.zh;
+        : isSeco ? '二级关机 · 滑行段' : liveShot.zh;
       const capEn = isCatch ? (caught ? 'CHOPSTICK CATCH' : 'BOOSTER RETURN · LANDING BURN')
-        : isSeco ? 'SECO · ORBITAL COAST' : isBoost ? 'BOOSTBACK BURN' : liveShot.en;
+        : isSeco ? 'SECO · ORBITAL COAST' : liveShot.en;
       cap = {
         kicker: `CINEMATIC SHOT ${String(liveShot.num).padStart(2, '0')} / ${String(shots.length).padStart(2, '0')}`,
         title: loc(capZh, capEn),
@@ -475,15 +496,18 @@ export function createUI(sim, simulator) {
     if (capKey !== ui.capKey) {
       const first = ui.capKey === '';
       ui.capKey = capKey;
-      if (first) {
-        el.capKicker.textContent = cap.kicker; el.capTitle.textContent = cap.title; el.capEn.textContent = cap.en;
-      } else {
-        el.shotCaption.classList.add('swap');
-        clearTimeout(ui.capTimer);
-        ui.capTimer = setTimeout(() => {
-          el.capKicker.textContent = cap.kicker; el.capTitle.textContent = cap.title; el.capEn.textContent = cap.en;
-          el.shotCaption.classList.remove('swap');
-        }, 160);
+      // update the text immediately (frame drops can delay timers) and run a
+      // short fade-in animation so the caption still reads as a transition
+      el.capKicker.textContent = cap.kicker;
+      el.capTitle.textContent = cap.title;
+      el.capEn.textContent = cap.en;
+      if (!first && el.shotCaption.animate) {
+        try {
+          el.shotCaption.animate(
+            [{ opacity: 0.15, transform: 'translateX(-50%) translateY(3px)' }, { opacity: 1, transform: 'translateX(-50%)' }],
+            { duration: 300, easing: 'ease-out' }
+          );
+        } catch (e) { /* Web Animations optional */ }
       }
     }
     const isFree = !sim.cinematic && sim.cameraMode === 'free';

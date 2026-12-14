@@ -12,7 +12,11 @@ import {
  */
 export class Simulation {
   constructor() {
-    this.quality = 'high';
+    // small touch devices start at medium quality to keep the frame rate smooth
+    const compactTouch = typeof window !== 'undefined' && window.matchMedia
+      && window.matchMedia('(pointer: coarse)').matches
+      && Math.min(window.innerWidth, window.innerHeight) < 700;
+    this.quality = compactTouch ? 'medium' : 'high';
     this.autoEngine = createAutoEngineState();
     this.manualTargets = {
       booster: new Uint8Array(BOOSTER_ENGINES.length),
