@@ -1,0 +1,16 @@
+{
+  "name": "starship-launch-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cinematic Three.js SpaceX Starship + Super Heavy launch simulator with a deterministic scrubbable mission timeline.",
+  "scripts": {
+    "start": "node server.mjs 4173 .",
+    "dev": "node server.mjs 4173 .",
+    "build": "node tools/build.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
