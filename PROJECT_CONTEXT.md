@@ -105,7 +105,7 @@
   - `standalone.mjs`（4 项）：三份产物 SHA-1 一致、`file://` 加载/24 资产/0 外部请求/约 2 s、交互/音效/截图、英文模式与语言切换。
   - `perf.mjs`（3 项）：见 1.6。
 - 文档：`README.md`（中文）、`README.en.md`（英文）、`ASSET_ATTRIBUTION.md`；顶部语言互链；**改功能/操作/时间轴后需同步两份 README 与 ASSET_ATTRIBUTION**。截图 `docs/screenshots/01…08.png` 已重拍（1440×900，2026-12-15，含 07-catch、08-english 英文界面）。
-- Git：本地 `main`，remote `origin = https://github.com/wantlvm-lab/starship-launch-simulator.git`（public）；历史包含初始工程、英文 README、PROJECT_CONTEXT 以及本轮改造。不要使用 `wantlvm` GitHub 账号。
+- Git：本地 `main`，remote `origin = https://github.com/wantlvm-lab/starship-launch-simulator.git`（public）；提交历史：`0288806` 初始工程、`ec2883a` 英文 README、`a26f2af` 上一版 PROJECT_CONTEXT、`d87bbdd` 本轮 P0–P3 改造（关节 GLB / 海岸素材 / 泡沫海面 / 音效 / 语言切换 / 10 镜头 / 梯形返场 / 测试套件 / 文档截图）。不要使用 `wantlvm` GitHub 账号。
 
 ### 1.6 已验证项（2026-12-15 最后一次 `npm test`）
 - 全量 `npm test` 通过：unit 6/6、regression 11/11、i18n 4/4、catch 2/2、flicker 2/2、standalone 4/4、perf 3/3，控制台零 error/warning。
